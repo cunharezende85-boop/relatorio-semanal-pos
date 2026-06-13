@@ -1,7 +1,7 @@
 # 📊 Dashboard Unificado — Pós-Graduação CS
 
 > Dashboard executivo interativo para análise semanal de 4 pós-graduações.  
-> Acesso via GitHub Pages: **[Ver Dashboard →](https://seu-usuario.github.io/relatorio-semanal-pos/dashboard_unificado.html)**
+> Acesso via GitHub Pages: **[Ver Dashboard →](https://cunharezende85-boop.github.io/relatorio-semanal-pos/dashboard_unificado.html)**
 
 ---
 
