@@ -167,7 +167,7 @@ function renderGeral(){
     var st=D[c][s].status||{};
     var tx_c=st.total>0?(st.cancelada/st.total*100).toFixed(1):0;
     var bcls=parseFloat(tx_c)>5?'b-a':'b-ok';
-    html+='<div class="card" style="border-top:3px solid '+cfg.cor+';cursor:pointer" onclick="setCurso(''+c+'')">';
+    html+='<div class="card" style="border-top:3px solid '+cfg.cor+';cursor:pointer" onclick="setCurso(\''+c+'\')">';
     html+='<h3 style="color:'+cfg.cor+'">'+cfg.label+'</h3>';
     html+='<div class="tr"><span>Ativas</span><span style="color:#10b981">'+(st.ativa||0)+'</span></div>';
     html+='<div class="tr"><span>Pr\u00e9-confirmadas</span><span style="color:#f59e0b">'+(st.pre||0)+'</span></div>';
