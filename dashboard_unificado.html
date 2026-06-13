@@ -365,7 +365,7 @@ function buildSemPills(){
   var cor=ST.c==='geral'?'#6366f1':(CURSOS[ST.c]?CURSOS[ST.c].cor:'#6366f1');
   var html=SEMANAS.map(function(s){
     var active=s===ST.s?' active':'';
-    return '<div class="sem-pill'+active+'" data-s="'+s+'" style="--cor:'+cor+'" onclick="setSemana(''+s+'')">'+s+'</div>';
+    return '<div class="sem-pill'+active+'" data-s="'+s+'" style="--cor:'+cor+'" onclick="setSemana(\''+s+'\')">'+s+'</div>';
   }).join('');
   html+='<div class="sem-pill" style="opacity:.5;cursor:default">+ Nova semana</div>';
   document.getElementById('semBar').innerHTML=html;
@@ -376,4 +376,4 @@ buildSemPills();
 render();
 </script>
 </body>
-</html>
+</htm
