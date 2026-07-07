@@ -163,6 +163,93 @@ def extrair_csat(ws):
     return csat
 
 
+def extrair_base_alunos_csv(rows):
+    """Extrai status, turma e acesso de um CSV (Base de Alunos)."""
+    from datetime import date, datetime
+    hoje = date.today()
+    status_count = {}
+    turmas = {}
+    acesso = {"0-7": 0, "8-14": 0, "15-30": 0, "+30": 0, "nunca": 0}
+
+    for row in rows[1:]:  # pular cabeçalho
+        if len(row) < 8 or not row[5]:
+            continue
+        s = row[5].strip()
+        turma = row[11].strip() if len(row) > 11 and row[11] else "Sem turma"
+        ua_str = row[7].strip() if len(row) > 7 else ""
+
+        if not s:
+            continue
+
+        status_count[s] = status_count.get(s, 0) + 1
+
+        t = turma if turma else "Sem turma"
+        if t not in turmas:
+            turmas[t] = {}
+        turmas[t][s] = turmas[t].get(s, 0) + 1
+
+        # Acesso — apenas ativos e pré-confirmados
+        if s in ("Ativa", "Pré-confirmada"):
+            if ua_str:
+                try:
+                    ua = datetime.strptime(ua_str, "%Y-%m-%d").date()
+                    diff = (hoje - ua).days
+                    if diff <= 7:
+                        acesso["0-7"] += 1
+                    elif diff <= 14:
+                        acesso["8-14"] += 1
+                    elif diff <= 30:
+                        acesso["15-30"] += 1
+                    else:
+                        acesso["+30"] += 1
+                except Exception:
+                    acesso["nunca"] += 1
+            else:
+                acesso["nunca"] += 1
+
+    return status_count, turmas, acesso
+
+
+def processar_csv(caminho):
+    """Processa um arquivo .csv (Base de Alunos apenas) e retorna dados estruturados."""
+    import csv as csv_mod
+    rows = None
+    for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
+        try:
+            with open(caminho, encoding=enc) as f:
+                rows = list(csv_mod.reader(f, delimiter=";"))
+            break
+        except Exception:
+            continue
+    if rows is None:
+        raise ValueError(f"Não foi possível ler o CSV: {caminho}")
+
+    sc, turmas, acesso = extrair_base_alunos_csv(rows)
+    resultado = {}
+    resultado["status"] = {
+        "ativa": sc.get("Ativa", 0),
+        "pre": sc.get("Pré-confirmada", 0),
+        "concluida": sc.get("Concluída", 0),
+        "cancelada": sc.get("Cancelada", 0),
+        "indeferida": sc.get("Indeferida", 0),
+        "formando": sc.get("Formando", 0),
+    }
+    resultado["status"]["total"] = sum(resultado["status"].values())
+    resultado["turmas"] = {}
+    for t, sc_t in turmas.items():
+        resultado["turmas"][t] = {
+            "ativa": sc_t.get("Ativa", 0),
+            "pre": sc_t.get("Pré-confirmada", 0),
+            "cancelada": sc_t.get("Cancelada", 0),
+            "total": sum(sc_t.values()),
+        }
+    resultado["acesso"] = acesso
+    # CSV não tem Desempenho nem CSAT
+    resultado["desempenho"] = {}
+    resultado["csat"] = {}
+    return resultado
+
+
 def processar_planilha(caminho):
     """Processa uma planilha .xlsx e retorna os dados estruturados."""
     wb = openpyxl.load_workbook(caminho, data_only=True)
@@ -204,9 +291,11 @@ def processar_planilha(caminho):
     return resultado
 
 
-def coletar_dados(pasta_fonte, semanas_filtro=None):
+def coletar_dados(pasta_fonte, semanas_filtro=None, max_semanas=None):
     """
     Coleta dados de todos os cursos e semanas.
+    Suporta .xlsx e .csv.
+    max_semanas: se definido, mantém apenas as N semanas mais recentes.
     Retorna dict: { curso_id: { semana_dd-mm: {...} } }
     """
     dados = {}
@@ -221,21 +310,50 @@ def coletar_dados(pasta_fonte, semanas_filtro=None):
         dados[cfg["id"]] = {}
 
         for arquivo in sorted(os.listdir(pasta_curso)):
-            if not arquivo.startswith("Semana_") or not arquivo.endswith(".xlsx"):
+            ext = None
+            if arquivo.startswith("Semana_") and arquivo.endswith(".xlsx"):
+                ext = ".xlsx"
+                semana = arquivo.replace("Semana_", "").replace(".xlsx", "")
+            elif arquivo.startswith("Semana_") and arquivo.endswith(".csv"):
+                ext = ".csv"
+                semana = arquivo.replace("Semana_", "").replace(".csv", "")
+            else:
                 continue
-            semana = arquivo.replace("Semana_", "").replace(".xlsx", "")  # "DD-MM"
+
             if semanas_filtro and semana not in semanas_filtro:
                 continue
 
             caminho = os.path.join(pasta_curso, arquivo)
-            print(f"  📂 {cfg['id']} / {semana} → lendo...")
+            print(f"  📂 {cfg['id']} / {semana} → lendo ({ext})...")
             try:
-                dados[cfg["id"]][semana] = processar_planilha(caminho)
+                if ext == ".csv":
+                    dados[cfg["id"]][semana] = processar_csv(caminho)
+                else:
+                    dados[cfg["id"]][semana] = processar_planilha(caminho)
                 semanas_disponiveis.add(semana)
             except Exception as e:
                 print(f"    ❌ Erro: {e}")
 
-    return dados, sorted(semanas_disponiveis)
+    # Ordenar semanas cronologicamente (DD-MM → MM-DD para sort)
+    def sort_key(s):
+        try:
+            d, m = s.split("-")
+            return (int(m), int(d))
+        except Exception:
+            return (0, 0)
+
+    semanas_ord = sorted(semanas_disponiveis, key=sort_key)
+
+    # Manter apenas as N mais recentes
+    if max_semanas and len(semanas_ord) > max_semanas:
+        semanas_ord = semanas_ord[-max_semanas:]
+        # Remover semanas antigas dos dados
+        for cid in dados:
+            for s in list(dados[cid].keys()):
+                if s not in semanas_ord:
+                    del dados[cid][s]
+
+    return dados, semanas_ord
 
 
 # ──────────────────────────────────────────────
@@ -488,196 +606,126 @@ function renderGeral(){{
   `;
 }}
 
+function scoresSaude(ids,s){{
+  const scores = {{}};
+  ids.forEach(c=>{{
+    if(!D[c]||!D[c][s]) return;
+    const st = D[c][s].status||{{}};
+    const ac = D[c][s].acesso||{{}};
+    const csat_vals = Object.values(D[c][s].csat||{{}}).filter(v=>v.media>0);
+    let score = 10;
+    const tx = st.total>0?st.cancelada/st.total*100:0;
+    score -= Math.min(4, tx/5*2);
+    const pct_pre = st.total>0?st.pre/st.total*100:0;
+    if(pct_pre>30) score -= 1.5;
+    else if(pct_pre>20) score -= 1;
+    const ac_total = Object.values(ac).reduce((a,b)=>a+b,0);
+    const pct_nunca = ac_total>0?(ac['nunca']||0)/ac_total*100:0;
+    const pct_30 = ac_total>0?(ac['+30']||0)/ac_total*100:0;
+    if(pct_nunca>30) score -= 2;
+    else if(pct_nunca>15) score -= 1;
+    if(pct_30>50) score -= 2;
+    else if(pct_30>35) score -= 1;
+    if(csat_vals.length>0){{
+      const med = csat_vals.reduce((a,v)=>a+v.media,0)/csat_vals.length;
+      if(med<3.5) score -= 2;
+      else if(med<4.0) score -= 1;
+    }}
+    scores[c] = Math.max(0, Math.round(score*10)/10);
+  }});
+  return scores;
+}}
+
 function insightsGeral(ids,s,prev){{
   const items = [];
-  let max_canc_pct = 0, curso_risco = '';
-  let total_canc = 0, total_all = 0;
+  let scores = scoresSaude(ids,s);
+  let max_canc_pct=0, curso_risco='', curso_risco_lbl='';
+  let total_canc=0, total_all=0, total_pre=0, total_ativa=0;
+  let total_nunca=0, total_30=0, total_ac_base=0;
+  let p_total_ativa=0, p_total_canc=0, p_total_pre=0;
 
   ids.forEach(c=>{{
     if(!D[c]||!D[c][s]) return;
     const st = D[c][s].status||{{}};
-    const pct_c = st.total>0 ? st.cancelada/st.total*100 : 0;
-    total_canc += st.cancelada||0;
-    total_all += st.total||0;
-    if(pct_c > max_canc_pct){{ max_canc_pct = pct_c; curso_risco = CURSOS[c].label; }}
+    const ac = D[c][s].acesso||{{}};
+    const pct_c = st.total>0?st.cancelada/st.total*100:0;
+    total_canc+=st.cancelada||0; total_all+=st.total||0;
+    total_pre+=st.pre||0; total_ativa+=st.ativa||0;
+    const ac_tot = Object.values(ac).reduce((a,b)=>a+b,0);
+    total_nunca+=ac['nunca']||0; total_30+=ac['+30']||0; total_ac_base+=ac_tot;
+    if(pct_c>max_canc_pct){{max_canc_pct=pct_c;curso_risco=c;curso_risco_lbl=CURSOS[c].label;}}
+    if(prev&&D[c][prev]){{
+      const ps=D[c][prev].status||{{}};
+      p_total_ativa+=ps.ativa||0; p_total_canc+=ps.cancelada||0; p_total_pre+=ps.pre||0;
+    }}
   }});
 
   const tx_geral = total_all>0?(total_canc/total_all*100).toFixed(1):0;
+  const pct_pre = total_all>0?(total_pre/total_all*100).toFixed(1):0;
+  const pct_nunca_geral = total_ac_base>0?(total_nunca/total_ac_base*100).toFixed(1):0;
+  const pct_30_geral = total_ac_base>0?(total_30/total_ac_base*100).toFixed(1):0;
 
-  if(max_canc_pct > 5)
-    items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">🚨</span><p><strong>Risco de Evasão:</strong> ${{curso_risco}} apresenta a maior taxa de cancelamento (${{max_canc_pct.toFixed(1)}}%). Ação imediata recomendada: contato proativo com alunos Pré-confirmados e diagnóstico de motivos.</p></div>`);
+  // Score consolidado + ranking
+  const score_vals = ids.filter(c=>scores[c]!==undefined).map(c=>scores[c]);
+  const score_med = score_vals.length>0?(score_vals.reduce((a,b)=>a+b,0)/score_vals.length).toFixed(1):'-';
+  const ranking = ids.filter(c=>scores[c]!==undefined).sort((a,b)=>scores[b]-scores[a]);
+  const cor_score = parseFloat(score_med)>=7?'#10b981':parseFloat(score_med)>=5?'#f59e0b':'#ef4444';
+  const label_score = parseFloat(score_med)>=8?'Saudável':parseFloat(score_med)>=6?'Atenção':parseFloat(score_med)>=4?'Risco':'Crítico';
+  const ranking_txt = ranking.map(c=>`${{CURSOS[c].label.split(' ')[0]}}: ${{scores[c]}}`).join(' › ');
+  items.push(`<div class="insight-item" style="--i-cor:${{cor_score}}"><span class="ico">🏥</span><p><strong>Saúde Consolidada: ${{score_med}}/10 — ${{label_score}}</strong><br>Ranking: ${{ranking_txt}}. O score pondera cancelamento (peso maior), pré-confirmados em risco, inatividade na plataforma e CSAT. Qualquer curso abaixo de 6 exige plano de ação imediato esta semana.</p></div>`);
 
-  if(parseFloat(tx_geral) < 3)
-    items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">✅</span><p><strong>Retenção Saudável:</strong> Taxa consolidada de cancelamento de ${{tx_geral}}% está dentro do benchmark ideal (&lt;5%). Manter estratégias atuais de engajamento.</p></div>`);
-
-  items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">⏳</span><p><strong>Alunos em Pré-Confirmação:</strong> São alunos em risco latente de cancelamento. Recomenda-se ação de CS para converter Pré-confirmados em Ativos o mais rápido possível.</p></div>`);
-  items.push(`<div class="insight-item" style="--i-cor:#3b82f6"><span class="ico">📊</span><p><strong>Análise Comparativa:</strong> Clique em cada pós-graduação no menu superior para ver os KPIs detalhados, desempenho acadêmico, CSAT por disciplina e insights específicos de cada curso.</p></div>`);
-
-  return items.join('') || '<p style="color:#718096;font-size:.8rem">Dados insuficientes para gerar insights.</p>';
-}}
-
-function renderCurso(c){{
-  const cfg = CURSOS[c];
-  const s = ST.s;
-  const prev = getSemAnterior();
-  const d = D[c]&&D[c][s] ? D[c][s] : {{}};
-  const dp = prev&&D[c]&&D[c][prev] ? D[c][prev] : {{}};
-  const st = d.status||{{}};
-  const stp = dp.status||{{}};
-  const el = document.getElementById('content');
-
-  // KPIs
-  const tx_canc = st.total>0?(st.cancelada/st.total*100).toFixed(1):0;
-
-  // Turmas
-  const turmas = d.turmas||{{}};
-  const turma_keys = Object.keys(turmas).filter(t=>t!=='Sem turma').sort();
-  let turmaCards = turma_keys.map(t=>{{
-    const tt = turmas[t];
-    return `<div class="turma-card">
-      <h4 style="color:${{cfg.cor}}">${{t}}</h4>
-      <div class="turma-kpi"><span>Total</span><span>${{tt.total||0}}</span></div>
-      <div class="turma-kpi"><span>Ativas</span><span style="color:#10b981">${{tt.ativa||0}}</span></div>
-      <div class="turma-kpi"><span>Pré-conf.</span><span style="color:#f59e0b">${{tt.pre||0}}</span></div>
-      <div class="turma-kpi"><span>Canceladas</span><span style="color:#ef4444">${{tt.cancelada||0}}</span></div>
-    </div>`;
-  }}).join('');
-
-  // Desempenho — tabela
-  const desemp = d.desempenho||{{}};
-  const disc_keys = Object.keys(desemp).sort();
-  let disc_rows = '';
-  disc_keys.forEach(disc=>{{
-    const turmas_disc = desemp[disc];
-    Object.entries(turmas_disc).forEach(([t,v])=>{{
-      const nota_badge = v.nota>=90?'badge-ok':v.nota>=70?'badge-warn':'badge-alert';
-      const consumo_badge = v.consumo>=70?'badge-ok':v.consumo>=40?'badge-warn':'badge-alert';
-      const nreal_badge = v.nao_realizadas<=30?'badge-ok':v.nao_realizadas<=50?'badge-warn':'badge-alert';
-      disc_rows += `<tr>
-        <td>${{disc}}</td><td style="color:#94a3b8;font-size:.72rem">${{t}}</td>
-        <td><span class="badge ${{nota_badge}}">${{v.nota}}</span></td>
-        <td><span class="badge ${{consumo_badge}}">${{v.consumo}}%</span></td>
-        <td><span class="badge ${{nreal_badge}}">${{v.nao_realizadas}}%</span></td>
-      </tr>`;
-    }});
-  }});
-
-  // CSAT tabela
-  const csat = d.csat||{{}};
-  const csat_keys = Object.keys(csat).sort();
-  let csat_rows = '';
-  csat_keys.forEach(disc=>{{
-    const v = csat[disc];
-    const c_badge = v.media>=4.5?'badge-ok':v.media>=3.5?'badge-warn':'badge-alert';
-    csat_rows += `<tr>
-      <td>${{disc}}</td>
-      <td>${{v.video}}</td><td>${{v.material}}</td>
-      <td><span class="badge ${{c_badge}}">${{v.media}}</span></td>
-      <td style="color:#718096">${{v.qtd}}</td>
-    </tr>`;
-  }});
-
-  el.innerHTML = `
-    <div style="border-left:4px solid ${{cfg.cor}};padding-left:12px;margin-bottom:20px">
-      <h2 style="color:${{cfg.cor}};font-size:1.1rem;font-weight:700">${{cfg.label}}</h2>
-      <div style="font-size:.75rem;color:#718096">Semana ${{s}} — dados extraídos das planilhas</div>
-    </div>
-
-    <div class="kpi-grid">
-      ${{kpiCard('Total de Alunos',st.total||0,'info-c',prev?delta(st.total||0,stp.total||0):null)}}
-      ${{kpiCard('Matrículas Ativas',st.ativa||0,'ok-c',prev?delta(st.ativa||0,stp.ativa||0):null)}}
-      ${{kpiCard('Pré-Confirmadas',st.pre||0,'warn-c',prev?delta(st.pre||0,stp.pre||0):null)}}
-      ${{kpiCard('Cancelamentos',st.cancelada||0,'alert-c',prev?delta(st.cancelada||0,stp.cancelada||0):null)}}
-      ${{kpiCard('Concluídos',st.concluida||0,'info-c','')}}
-      ${{kpiCard('Taxa de Cancelamento',tx_canc+'%',parseFloat(tx_canc)>5?'alert-c':'ok-c','')}}
-    </div>
-
-    <div class="card" style="margin-bottom:20px;border-top:3px solid ${{cfg.cor}}">
-      <h3>Distribuição de Status</h3>
-      ${{statusBar(st, cfg.cor)}}
-    </div>
-
-    ${{turma_keys.length>0 ? `<div class="card" style="margin-bottom:20px">
-      <h3>Performance por Turma</h3>
-      <div class="turma-grid">${{turmaCards}}</div>
-    </div>` : ''}}
-
-    <div class="charts-grid">
-      <div class="card">
-        <h3>Acesso dos Alunos</h3>
-        <canvas id="ch_acesso"></canvas>
-      </div>
-      <div class="card">
-        <h3>Cancelamentos vs Pré-Confirmadas</h3>
-        <canvas id="ch_canc"></canvas>
-      </div>
-    </div>
-
-    ${{disc_rows ? `<div class="card" style="margin-bottom:20px">
-      <h3>Desempenho Acadêmico por Disciplina</h3>
-      <div style="overflow-x:auto">
-        <table class="disc-table">
-          <thead><tr><th>Disciplina</th><th>Turma</th><th>Nota Média</th><th>Consumo</th><th>Não Realizadas</th></tr></thead>
-          <tbody>${{disc_rows}}</tbody>
-        </table>
-      </div>
-    </div>` : ''}}
-
-    ${{csat_rows ? `<div class="card" style="margin-bottom:20px">
-      <h3>CSAT por Disciplina</h3>
-      <div style="overflow-x:auto">
-        <table class="disc-table">
-          <thead><tr><th>Disciplina</th><th>Videoaulas</th><th>Material</th><th>CSAT</th><th>Avaliações</th></tr></thead>
-          <tbody>${{csat_rows}}</tbody>
-        </table>
-      </div>
-    </div>` : ''}}
-
-    <div class="insights">
-      <h3>💡 Insights Estratégicos — ${{cfg.label}}</h3>
-      ${{getInsights(c, s, prev)}}
-    </div>
-  `;
-
-  // Gráfico Acesso
-  const ac = d.acesso||{{}};
-  const ctx_ac = document.getElementById('ch_acesso');
-  if(ctx_ac && Object.values(ac).some(v=>v>0)){{
-    charts.push(new Chart(ctx_ac, {{
-      type:'doughnut',
-      data:{{
-        labels:['0-7 dias','8-14 dias','15-30 dias','+30 dias','Nunca acessou'],
-        datasets:[{{
-          data:[ac['0-7']||0,ac['8-14']||0,ac['15-30']||0,ac['+30']||0,ac['nunca']||0],
-          backgroundColor:['#10b981','#3b82f6','#f59e0b','#ef4444','#6b7280'],
-          borderWidth:0
-        }}]
-      }},
-      options:{{responsive:true,plugins:{{legend:{{position:'bottom',labels:{{color:'#94a3b8',font:{{size:11}}}}}}}}}}
-    }}));
+  // Cancelamento — análise comparativa entre cursos
+  const canc_por_curso = ids.filter(c=>D[c]&&D[c][s]).map(c=>{{
+    const st=D[c][s].status||{{}};
+    return {{c, lbl:CURSOS[c].label, canc:st.cancelada||0, total:st.total||0, tx:st.total>0?st.cancelada/st.total*100:0}};
+  }}).sort((a,b)=>b.tx-a.tx);
+  const criticos = canc_por_curso.filter(x=>x.tx>5);
+  let delta_canc_txt='';
+  if(prev){{
+    const dc=total_canc-p_total_canc;
+    delta_canc_txt=dc>0?` ▲ +${{dc}} vs semana anterior`:dc<0?` ▼ ${{dc}} vs semana anterior`:` estável vs semana anterior`;
+  }}
+  if(criticos.length>0){{
+    const lista=criticos.map(x=>`${{x.lbl.split(' ')[0]}} (${{x.tx.toFixed(1)}}%)`).join(', ');
+    items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">🚨</span><p><strong>ALERTA: ${{criticos.length}} curso(s) com cancelamento acima de 5%: ${{lista}}.${{delta_canc_txt}}</strong><br>Total consolidado: ${{total_canc}} cancelamentos (${{tx_geral}}% da base). Ação imediata: (1) mapear alunos cancelados dos últimos 7 dias, (2) classificar por motivo financeiro vs acadêmico, (3) acionar protocolo win-back para recuperáveis — meta: recuperar pelo menos 15% dos casos reversíveis.</p></div>`);
+  }} else {{
+    items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">✅</span><p><strong>Cancelamento sob controle: ${{total_canc}} cancelamentos (${{tx_geral}}%)${{delta_canc_txt}}.</strong><br>Todos os cursos abaixo do benchmark de 5%. Manter cadência de check-ins semanais. Foco desta semana: converter Pré-confirmados antes que virem cancelamentos — cada semana de delay aumenta o risco.</p></div>`);
   }}
 
-  // Gráfico Cancelamento vs Pré — por semana
-  const sem_labels = SEMANAS;
-  const canc_data = sem_labels.map(ss=>D[c]&&D[c][ss]?D[c][ss].status?.cancelada||0:null);
-  const pre_data = sem_labels.map(ss=>D[c]&&D[c][ss]?D[c][ss].status?.pre||0:null);
-  const ctx_canc = document.getElementById('ch_canc');
-  if(ctx_canc){{
-    charts.push(new Chart(ctx_canc, {{
-      type:'line',
-      data:{{
-        labels:sem_labels,
-        datasets:[
-          {{label:'Canceladas',data:canc_data,borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,.1)',fill:true,tension:.3}},
-          {{label:'Pré-Confirmadas',data:pre_data,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,.1)',fill:true,tension:.3}},
-        ]
-      }},
-      options:{{responsive:true,plugins:{{legend:{{labels:{{color:'#94a3b8',font:{{size:11}}}}}}}}}},scales:{{
-        x:{{ticks:{{color:'#718096'}},grid:{{color:'#1e2433'}}}},
-        y:{{ticks:{{color:'#718096'}},grid:{{color:'#1e2433'}}}}
-      }}}}
-    }}));
+  // Pré-confirmados — taxa de conversão semana a semana
+  if(prev){{
+    const conv = total_ativa - p_total_ativa;
+    const conv_pre = p_total_pre - total_pre;
+    const cor_conv = conv>5?'#10b981':conv>0?'#f59e0b':'#ef4444';
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_conv}}"><span class="ico">🔄</span><p><strong>Conversão de Pré-confirmados: ${{conv>0?'+':''}}${{conv}} novos ativos esta semana.</strong><br>Base de pré-confirmados: ${{total_pre}} alunos (${{pct_pre}}% da base total).${{conv_pre>0?' '+conv_pre+' convertidos para Ativa.':conv_pre<0?' Base cresceu '+Math.abs(conv_pre)+' (novos ingressantes).':' Base estável.'}} Meta CS: reduzir a base de pré-confirmados em pelo menos 10% por semana via contato ativo e resolução de pendências.</p></div>`);
+  }} else if(total_pre>0) {{
+    items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">⚠️</span><p><strong>${{total_pre}} Alunos Pré-confirmados (${{pct_pre}}% da base) aguardam conversão.</strong><br>Cada aluno nesse status representa receita e conclusão em risco. Prioridade CS: contactar todos esta semana — entender o bloqueio (financeiro, dúvidas, técnico) e definir próximo passo concreto com prazo.</p></div>`);
   }}
+
+  // Engajamento — inativos +30 dias
+  if(parseFloat(pct_30_geral)>35){{
+    items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">😴</span><p><strong>CRÍTICO: ${{total_30}} alunos inativos há mais de 30 dias (${{pct_30_geral}}% da base ativa/pré).</strong><br>Volume acima de 35% indica problema sistêmico de engajamento. Ações urgentes: (1) segmentar por curso e turma, (2) campanha de reengajamento com prazo (ex: "você tem X dias para concluir a disciplina Y"), (3) oferecer sessão de tutoria gratuita, (4) verificar se há barreira técnica de acesso à plataforma.</p></div>`);
+  }} else if(parseFloat(pct_30_geral)>20){{
+    items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">⏰</span><p><strong>Atenção: ${{total_30}} alunos sem acesso há mais de 30 dias (${{pct_30_geral}}%).</strong><br>Nível de atenção — acionar touchpoint de reengajamento antes que evolua para cancelamento. Estratégia: e-mail personalizado com progresso atual + convite para próxima live/tutoria.</p></div>`);
+  }}
+
+  // Nunca acessaram
+  if(total_nunca>0){{
+    const cor_n = parseFloat(pct_nunca_geral)>10?'#ef4444':'#f59e0b';
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_n}}"><span class="ico">🔒</span><p><strong>${{total_nunca}} alunos NUNCA acessaram a plataforma (${{pct_nunca_geral}}%).</strong><br>Risco crítico: alunos sem primeiro acesso têm 3x mais chance de cancelar. Ação imediata: ligar para esses alunos hoje — oferecer suporte técnico de acesso e marcar o primeiro login junto com o CS.</p></div>`);
+  }}
+
+  // Prioridade da semana — qual curso atacar primeiro
+  if(ranking.length>0){{
+    const pior = ranking[ranking.length-1];
+    const pior_st = D[pior]&&D[pior][s]?D[pior][s].status||{{}}:{{}};
+    const pior_ac = D[pior]&&D[pior][s]?D[pior][s].acesso||{{}}:{{}};
+    const pior_ac_tot = Object.values(pior_ac).reduce((a,b)=>a+b,0);
+    const pior_30 = pior_ac_tot>0?((pior_ac['+30']||0)/pior_ac_tot*100).toFixed(0):0;
+    items.push(`<div class="insight-item" style="--i-cor:#6366f1"><span class="ico">🎯</span><p><strong>Prioridade CS desta semana: ${{CURSOS[pior].label}} (score ${{scores[pior]}}/10).</strong><br>Indicadores críticos: ${{pior_st.cancelada||0}} cancelamentos, ${{pior_st.pre||0}} pré-confirmados, ${{pior_30}}% inativos +30 dias. Recomendação: dedicar pelo menos 40% do tempo de CS neste curso esta semana. Clique no menu superior para ver os insights detalhados.</p></div>`);
+  }}
+
+  return items.join('') || '<p style="color:#718096;font-size:.8rem">Dados insuficientes.</p>';
 }}
 
 function getInsights(c, s, prev){{
@@ -685,63 +733,137 @@ function getInsights(c, s, prev){{
   const dp = prev&&D[c]&&D[c][prev] ? D[c][prev] : {{}};
   const st = d.status||{{}};
   const stp = dp.status||{{}};
+  const ac = d.acesso||{{}};
+  const ac_total = Object.values(ac).reduce((a,b)=>a+b,0);
   const items = [];
   const cfg = CURSOS[c];
 
-  // 1. Cancelamento
+  // ── Score de Saúde ──────────────────────────────────────────
+  const sc_obj = scoresSaude([c],s);
+  const score = sc_obj[c]!==undefined?sc_obj[c]:'-';
+  const cor_sc = score>=7?'#10b981':score>=5?'#f59e0b':score>=3?'#ef4444':'#7f1d1d';
+  const lbl_sc = score>=8?'Saudável ✅':score>=6?'Atenção ⚠️':score>=4?'Risco 🔴':'Crítico 🚨';
+  items.push(`<div class="insight-item" style="--i-cor:${{cor_sc}}"><span class="ico">🏥</span><p><strong>Score de Saúde: ${{score}}/10 — ${{lbl_sc}}</strong><br>${{score<5?'Ação imediata necessária. Verificar os pontos abaixo em ordem de prioridade.':score<7?'Monitoramento próximo. Pelo menos um indicador precisa de atenção esta semana.':'Curso em boa condição. Manter consistência e focar em melhorias incrementais.'}}</p></div>`);
+
+  // ── Cancelamento com análise de variação ────────────────────
   const tx = st.total>0?st.cancelada/st.total*100:0;
-  if(tx>5)
-    items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">🚨</span><p><strong>Taxa de Cancelamento Crítica (${{tx.toFixed(1)}}%):</strong> Acima do limite aceitável de 5%. Recomenda-se abrir fluxo de salvamento imediato: identificar os alunos cancelados recentemente, entender motivos e acionar protocolo de win-back onde aplicável.</p></div>`);
+  let dcanc_txt='', dcanc_cor='#94a3b8';
+  if(prev&&stp.total){{
+    const dc=(st.cancelada||0)-(stp.cancelada||0);
+    if(dc>0){{dcanc_txt=` (+${{dc}} vs semana anterior ▲)`;dcanc_cor='#ef4444';}}
+    else if(dc<0){{dcanc_txt=` (${{dc}} vs semana anterior ▼)`;dcanc_cor='#10b981';}}
+    else dcanc_txt=' (estável vs semana anterior)';
+  }}
+  const cor_canc = tx>10?'#7f1d1d':tx>5?'#ef4444':'#10b981';
+  if(tx>10)
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_canc}}"><span class="ico">🚨</span><p><strong>CANCELAMENTO CRÍTICO: ${{st.cancelada||0}} alunos (${{tx.toFixed(1)}}%)<span style="color:${{dcanc_cor}}">${{dcanc_txt}}</span></strong><br>Taxa acima de 10% exige protocolo de emergência: (1) parar novas matrículas pré-confirmadas até entender causa raiz, (2) entrevistar últimos 10 cancelados para mapear motivo, (3) acionar liderança para plano de contenção, (4) oferecer pausas ou renegociações aos alunos em risco.</p></div>`);
+  else if(tx>5)
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_canc}}"><span class="ico">🔴</span><p><strong>Cancelamento Elevado: ${{st.cancelada||0}} alunos (${{tx.toFixed(1)}}%)<span style="color:${{dcanc_cor}}">${{dcanc_txt}}</span></strong><br>Acima do limite de 5%. Ações imediatas: (1) listar alunos cancelados nos últimos 14 dias, (2) classificar por motivo (financeiro / acadêmico / técnico / pessoal), (3) acionar win-back para casos reversíveis com proposta personalizada — meta: recuperar 20% dos cancelamentos desta semana.</p></div>`);
   else
-    items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">✅</span><p><strong>Cancelamento Controlado (${{tx.toFixed(1)}}%):</strong> Taxa dentro do benchmark ideal. Manter o monitoramento contínuo e priorizar engajamento dos alunos Pré-confirmados para estabilizar a base.</p></div>`);
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_canc}}"><span class="ico">✅</span><p><strong>Cancelamento Controlado: ${{st.cancelada||0}} alunos (${{tx.toFixed(1)}}%)<span style="color:${{dcanc_cor}}">${{dcanc_txt}}</span></strong><br>Dentro do benchmark (&lt;5%). Manter monitoramento semanal. Foco preventivo: identificar alunos com sinais de risco (inatividade, baixo CSAT, pré-confirmados há mais de 30 dias) antes que virem cancelamentos.</p></div>`);
 
-  // 2. Pré-confirmados
-  const pct_pre = st.total>0?((st.pre||0)/st.total*100).toFixed(1):0;
-  if(st.pre>0)
-    items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">⚠️</span><p><strong>Alunos Pré-confirmados (${{st.pre}} — ${{pct_pre}}% da base):</strong> Representam risco potencial de cancelamento. Ação prioritária: realizar contato ativo via CS para entender status financeiro/acadêmico e converter para Ativa. Cada conversão reduz risco e melhora indicadores de retenção.</p></div>`);
-
-  // 3. Evolução semana a semana
-  if(prev && stp.total){{
-    const delta_atv = (st.ativa||0)-(stp.ativa||0);
-    if(delta_atv < 0)
-      items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">📉</span><p><strong>Queda nas Matrículas Ativas (${{delta_atv}}):</strong> Redução de ${{Math.abs(delta_atv)}} alunos ativos em relação à semana anterior. Verificar se houve conversão para Cancelado ou saída por conclusão.</p></div>`);
-    else if(delta_atv > 0)
-      items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">📈</span><p><strong>Crescimento de Matrículas Ativas (+${{delta_atv}}):</strong> Sinal positivo de conversão ou novas matrículas. Manter ritmo de onboarding e engajamento inicial.</p></div>`);
+  // ── Pré-confirmados com taxa de conversão ───────────────────
+  if(st.pre||0 > 0){{
+    const pct_pre_c = st.total>0?((st.pre||0)/st.total*100).toFixed(1):0;
+    let conv_detalhe='';
+    if(prev&&stp.pre){{
+      const conv_n=(stp.pre||0)-(st.pre||0);
+      if(conv_n>0) conv_detalhe=`<br>✅ ${{conv_n}} alunos foram convertidos para Ativa desde a semana passada. Manter a abordagem que funcionou.`;
+      else if(conv_n<0) conv_detalhe=`<br>⚠️ A base cresceu ${{Math.abs(conv_n)}} novos pré-confirmados. Aumentar capacidade de contato esta semana.`;
+      else conv_detalhe=`<br>⏸ Nenhuma conversão detectada. Revisar abordagem: personalizar mensagem por turma e identificar o principal bloqueio de cada aluno.`;
+    }}
+    const cor_pre = parseFloat(pct_pre_c)>30?'#ef4444':parseFloat(pct_pre_c)>15?'#f59e0b':'#94a3b8';
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_pre}}"><span class="ico">⚠️</span><p><strong>${{st.pre||0}} Pré-confirmados (${{pct_pre_c}}% da base) ainda não ativados.${{conv_detalhe}}</strong><br>Cada aluno nesse status é receita e conclusão em risco. Abordagem CS: (1) ligar nos primeiros 48h após a matrícula, (2) identificar o bloqueio específico (boleto, documentação, acesso), (3) definir prazo concreto para resolução e registrar no CRM.</p></div>`);
   }}
 
-  // 4. Acesso dos alunos
-  const ac = d.acesso||{{}};
-  const sem_acesso = ac['nunca']||0;
-  const acesso_total = Object.values(ac).reduce((a,b)=>a+b,0);
-  if(sem_acesso>0 && acesso_total>0){{
-    const pct_nunca = (sem_acesso/acesso_total*100).toFixed(1);
-    items.push(`<div class="insight-item" style="--i-cor:#6366f1"><span class="ico">🔒</span><p><strong>Alunos Sem Acesso à Plataforma (${{sem_acesso}} — ${{pct_nunca}}% dos ativos/pré):</strong> Nunca acessaram o ambiente. São alunos em risco de abandono silencioso. Recomenda-se acionamento imediato com tutorial de acesso e convite ao primeiro módulo.</p></div>`);
+  // ── Alunos nunca acessaram ──────────────────────────────────
+  const nunca = ac['nunca']||0;
+  if(nunca>0&&ac_total>0){{
+    const pct_n=(nunca/ac_total*100).toFixed(1);
+    const cor_n=parseFloat(pct_n)>15?'#ef4444':parseFloat(pct_n)>5?'#f59e0b':'#94a3b8';
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_n}}"><span class="ico">🔒</span><p><strong>${{nunca}} alunos NUNCA acessaram a plataforma (${{pct_n}}% dos ativos/pré).</strong><br>Risco de abandono silencioso — alunos que não acessam na primeira semana têm 3× mais chance de cancelar. Ação urgente: contato telefônico hoje com esses alunos. Roteiro: confirmar acesso, enviar link direto ao módulo 1, agendar check-in em 3 dias para confirmar engajamento.</p></div>`);
   }}
 
-  // 5. CSAT
-  const csat_vals = Object.values(d.csat||{{}});
-  if(csat_vals.length>0){{
-    const med_csat = (csat_vals.reduce((a,v)=>a+v.media,0)/csat_vals.length).toFixed(2);
-    const low = csat_vals.filter(v=>v.media<4.0);
-    if(low.length>0)
-      items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">⭐</span><p><strong>CSAT Médio ${{med_csat}} — ${{low.length}} disciplina(s) abaixo de 4.0:</strong> Atenção especial às disciplinas com menor satisfação. Compartilhar feedback com a coordenação acadêmica e propor melhorias de conteúdo ou tutoria.</p></div>`);
-    else
-      items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">⭐</span><p><strong>CSAT Satisfatório (${{med_csat}}):</strong> Todas as disciplinas acima de 4.0. Nível de satisfação positivo. Continue coletando avaliações para ampliar a base amostral e detectar variações futuras.</p></div>`);
+  // ── Inativos +30 dias ──────────────────────────────────────
+  const inat30 = ac['+30']||0;
+  if(inat30>0&&ac_total>0){{
+    const pct_i=(inat30/ac_total*100).toFixed(1);
+    const cor_i=parseFloat(pct_i)>40?'#ef4444':parseFloat(pct_i)>25?'#f59e0b':'#94a3b8';
+    const urgencia=parseFloat(pct_i)>40?'CRÍTICO':parseFloat(pct_i)>25?'Atenção':'Monitorar';
+    items.push(`<div class="insight-item" style="--i-cor:${{cor_i}}"><span class="ico">😴</span><p><strong>[${{urgencia}}] ${{inat30}} alunos sem acesso há mais de 30 dias (${{pct_i}}%).</strong><br>Candidatos prioritários a cancelamento. Segmentar por turma e executar: (1) e-mail de reengajamento com progresso atual e prazo de conclusão, (2) oferta de sessão de tutoria gratuita, (3) para casos sem resposta em 72h — ligação direta do CS com proposta personalizada de retomada.</p></div>`);
   }}
 
-  // 6. Desempenho acadêmico
-  const desemps = [];
-  Object.values(d.desempenho||{{}}).forEach(tmap=>Object.values(tmap).forEach(v=>desemps.push(v)));
+  // ── Engajamento recente 0-7 dias ────────────────────────────
+  const rec7 = ac['0-7']||0;
+  if(rec7>0&&ac_total>0){{
+    const pct_r=(rec7/ac_total*100).toFixed(1);
+    if(parseFloat(pct_r)>=50)
+      items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">🟢</span><p><strong>Alto engajamento semanal: ${{rec7}} alunos ativos nos últimos 7 dias (${{pct_r}}%).</strong><br>Momento ideal para coletar feedback qualitativo. Ações proativas: (1) disparar pesquisa de CSAT nas disciplinas em andamento, (2) coletar NPS dos alunos engajados, (3) identificar alunos "promotores" para depoimentos e indicações.</p></div>`);
+    else if(parseFloat(pct_r)<30)
+      items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">📱</span><p><strong>Engajamento semanal baixo: apenas ${{rec7}} alunos acessaram nos últimos 7 dias (${{pct_r}}%).</strong><br>Menos de 30% da base ativa nesta semana. Verificar se houve feriados ou eventos externos. Se padrão se repetir, revisar estratégia de comunicação semanal: frequência de e-mails, lembretes de live, notificações de nova disciplina disponível.</p></div>`);
+  }}
+
+  // ── CSAT detalhado ─────────────────────────────────────────
+  const csat_entries = Object.entries(d.csat||{{}});
+  if(csat_entries.length>0){{
+    const med_c=(csat_entries.reduce((a,[,v])=>a+v.media,0)/csat_entries.length).toFixed(2);
+    const crit=csat_entries.filter(([,v])=>v.media<3.5).sort((a,b)=>a[1].media-b[1].media);
+    const baixos=csat_entries.filter(([,v])=>v.media>=3.5&&v.media<4.0);
+    const otimos=csat_entries.filter(([,v])=>v.media>=4.5);
+    const pouca_amostra=csat_entries.filter(([,v])=>v.qtd<10);
+    if(crit.length>0){{
+      const nomes=crit.slice(0,3).map(([n,v])=>`${{n}} (${{v.media}} — ${{v.qtd}} avaliações)`).join('; ');
+      items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">⭐</span><p><strong>CSAT CRÍTICO (${{med_c}}): ${{crit.length}} disciplina(s) abaixo de 3.5 — ${{nomes}}.</strong><br>Ação urgente: (1) escalar para coordenação acadêmica hoje, (2) agendar sessão de escuta com alunos desta disciplina, (3) analisar comentários qualitativos para identificar causa raiz, (4) implementar melhoria em até 2 semanas e comunicar alunos sobre a ação tomada.</p></div>`);
+    }} else if(baixos.length>0){{
+      const nomes=baixos.slice(0,2).map(([n,v])=>`${{n}} (${{v.media}})`).join(', ');
+      items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">⭐</span><p><strong>CSAT Médio ${{med_c}} — ${{baixos.length}} disciplina(s) entre 3.5 e 4.0: ${{nomes}}.</strong><br>Compartilhar com coordenação acadêmica. Propor melhorias: revisão de material, sessão ao vivo de dúvidas, aumento de exemplos práticos. Meta: elevar para ≥4.0 nas próximas 2 semanas.</p></div>`);
+    }} else {{
+      items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">⭐</span><p><strong>CSAT Excelente: ${{med_c}} — ${{otimos.length}} disciplina(s) acima de 4.5.</strong><br>Satisfação acadêmica em nível alto. Aproveitar: (1) coletar depoimentos das disciplinas top para material de marketing, (2) identificar o que faz essas disciplinas se destacarem e replicar nas demais, (3) ampliar base amostral incentivando mais avaliações.${{pouca_amostra.length>0?' Atenção: '+pouca_amostra.length+' disciplina(s) com menos de 10 avaliações — amostra insuficiente para conclusões definitivas.':''}}</p></div>`);
+    }}
+  }} else {{
+    items.push(`<div class="insight-item" style="--i-cor:#6b7280"><span class="ico">⭐</span><p><strong>CSAT não disponível nesta semana.</strong><br>Os dados de CSAT estão disponíveis apenas em planilhas .xlsx. Assim que a próxima planilha completa for importada, os insights de satisfação serão exibidos automaticamente.</p></div>`);
+  }}
+
+  // ── Desempenho acadêmico ────────────────────────────────────
+  const desemps=[];
+  Object.entries(d.desempenho||{{}}).forEach(([disc,tmap])=>Object.entries(tmap).forEach(([t,v])=>desemps.push({{disc,t,...v}})));
   if(desemps.length>0){{
-    const nao_real_high = desemps.filter(v=>v.nao_realizadas>60);
-    if(nao_real_high.length>0)
-      items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">📚</span><p><strong>Engajamento Acadêmico Crítico:</strong> ${{nao_real_high.length}} disciplina(s) com mais de 60% das atividades não realizadas. Isso indica risco de evasão por desmotivação. Ação recomendada: verificar se há barreira de acesso, dificuldade técnica ou desengajamento, e acionar tutores.</p></div>`);
-    const consumo_low = desemps.filter(v=>v.consumo<40);
-    if(consumo_low.length>0)
-      items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">📖</span><p><strong>Consumo de Conteúdo Baixo:</strong> ${{consumo_low.length}} disciplina(s) com menos de 40% de consumo médio de disciplina. Verificar se o material está acessível e se há algum bloqueio no percurso do aluno.</p></div>`);
+    const nao_crit=desemps.filter(v=>v.nao_realizadas>60).sort((a,b)=>b.nao_realizadas-a.nao_realizadas);
+    const cons_baixo=desemps.filter(v=>v.consumo<40).sort((a,b)=>a.consumo-b.consumo);
+    const nota_baixa=desemps.filter(v=>v.nota>0&&v.nota<70).sort((a,b)=>a.nota-b.nota);
+    if(nao_crit.length>0){{
+      const top=nao_crit.slice(0,2).map(v=>`${{v.disc}} [${{v.t}}] — ${{v.nao_realizadas}}% não realizadas`).join('; ');
+      items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">📚</span><p><strong>Atividades não realizadas — Crítico: ${{nao_crit.length}} disciplina(s) acima de 60%.</strong><br>Destaque: ${{top}}. Possíveis causas: pré-requisito bloqueado, bug na plataforma, dificuldade de conteúdo ou desengajamento. Ação: CS contatar tutores dessas disciplinas esta semana para diagnóstico e suporte proativo aos alunos atrasados.</p></div>`);
+    }}
+    if(cons_baixo.length>0){{
+      const top=cons_baixo.slice(0,2).map(v=>`${{v.disc}} (${{v.consumo}}%)`).join(', ');
+      items.push(`<div class="insight-item" style="--i-cor:#f59e0b"><span class="ico">📖</span><p><strong>Consumo de conteúdo baixo: ${{cons_baixo.length}} disciplina(s) abaixo de 40% — ${{top}}.</strong><br>Alunos matriculados mas não consumindo o material. Ação: enviar "guia de estudos" semanal por e-mail destacando o conteúdo prioritário. Verificar também se há problema de exibição ou carregamento no ambiente virtual.</p></div>`);
+    }}
+    if(nota_baixa.length>0){{
+      const top=nota_baixa.slice(0,2).map(v=>`${{v.disc}} (média ${{v.nota}})`).join(', ');
+      items.push(`<div class="insight-item" style="--i-cor:#ef4444"><span class="ico">🎯</span><p><strong>Performance acadêmica baixa: ${{nota_baixa.length}} disciplina(s) com nota média abaixo de 70 — ${{top}}.</strong><br>Risco de reprovação e desmotivação. Recomendações: (1) oferecer monitoria ou plantão de dúvidas específico, (2) verificar se o nível de dificuldade está calibrado, (3) identificar alunos abaixo da média para contato proativo de suporte.</p></div>`);
+    }}
+    if(nao_crit.length===0&&cons_baixo.length===0&&nota_baixa.length===0)
+      items.push(`<div class="insight-item" style="--i-cor:#10b981"><span class="ico">📚</span><p><strong>Desempenho acadêmico saudável.</strong><br>Nenhuma disciplina com indicadores críticos de atividades não realizadas, consumo baixo ou notas abaixo de 70. Manter acompanhamento e usar os dados para identificar as disciplinas com melhor performance como referência.</p></div>`);
+  }} else {{
+    items.push(`<div class="insight-item" style="--i-cor:#6b7280"><span class="ico">📚</span><p><strong>Desempenho acadêmico não disponível nesta semana.</strong><br>Dados de desempenho são extraídos somente de planilhas .xlsx. A próxima atualização com o arquivo completo trará análise detalhada por disciplina e turma.</p></div>`);
   }}
 
-  return items.join('') || '<p style="color:#718096;font-size:.8rem">Insira os dados da semana para visualizar os insights.</p>';
+  // ── Evolução comparativa vs semana anterior ─────────────────
+  if(prev&&stp.total){{
+    const da=(st.ativa||0)-(stp.ativa||0);
+    const dp_pre=(st.pre||0)-(stp.pre||0);
+    const itens_ev=[];
+    if(da>0) itens_ev.push(`+${{da}} matrículas ativas ✅`);
+    else if(da<0) itens_ev.push(`${{da}} matrículas ativas ⚠️`);
+    if(dp_pre<0) itens_ev.push(`${{Math.abs(dp_pre)}} convertidos de pré para ativo ✅`);
+    else if(dp_pre>0) itens_ev.push(`+${{dp_pre}} novos pré-confirmados (ingressantes)`);
+    const cor_ev = da>=0?'#10b981':'#ef4444';
+    if(itens_ev.length>0)
+      items.push(`<div class="insight-item" style="--i-cor:${{cor_ev}}"><span class="ico">📊</span><p><strong>Variação vs semana anterior: ${{itens_ev.join(' | ')}}</strong><br>Base total: ${{st.total||0}} alunos (${{(st.total||0)-(stp.total||0)>=0?'+':(st.total||0)-(stp.total||0)>0?'+':''}}${{(st.total||0)-(stp.total||0)}} vs anterior). ${{da<-10?'Queda significativa — investigar causa antes da próxima semana.':da>10?'Crescimento expressivo — verificar origem (novas matrículas ou conversões) e replicar estratégia.':'Variação dentro do esperado.'}}</p></div>`);
+  }}
+
+  return items.join('')||'<p style="color:#718096;font-size:.8rem">Dados insuficientes para gerar insights.</p>';
 }}
 
 function render(){{
@@ -802,7 +924,7 @@ def main():
     # Coletar dados
     semanas_filtro = [args.semana] if args.semana else None
     print("🔍 Lendo planilhas...")
-    dados, semanas = coletar_dados(pasta, semanas_filtro)
+    dados, semanas = coletar_dados(pasta, semanas_filtro, max_semanas=2)
 
     if not semanas:
         print("⚠️  Nenhuma semana encontrada. Verifique a pasta e o formato dos arquivos (Semana_DD-MM.xlsx).")
