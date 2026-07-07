@@ -67,7 +67,7 @@ canvas{max-height:260px}
 <div class="hdr">
   <div>
     <h1>📊 Dashboard Unificado — Pós-Graduações CS</h1>
-    <div class="meta">Gerado em 07/07/2026 14:48 &nbsp;|&nbsp; Semanas disponíveis: 29-06, 06-07</div>
+    <div class="meta">Gerado em 07/07/2026 17:21 &nbsp;|&nbsp; Semanas disponíveis: 29-06, 06-07</div>
   </div>
   <div class="meta" style="text-align:right">Atendimento ao Aluno &nbsp;|&nbsp; Customer Success</div>
 </div>
@@ -89,36 +89,257 @@ const D = {
     "06-07": {
       "status": {
         "ativa": 827,
-        "pre": 235,
+        "pre": 233,
         "concluida": 161,
-        "cancelada": 70,
+        "cancelada": 68,
         "indeferida": 21,
         "formando": 6,
-        "total": 1320
+        "total": 1316
       },
       "turmas": {
         "Turma 1": {
           "ativa": 176,
           "pre": 65,
-          "cancelada": 27,
-          "total": 449
+          "cancelada": 25,
+          "total": 447
         },
         "Turma 2": {
           "ativa": 651,
-          "pre": 170,
+          "pre": 168,
           "cancelada": 43,
-          "total": 871
+          "total": 869
         }
       },
       "acesso": {
         "0-7": 338,
-        "8-14": 156,
+        "8-14": 155,
         "15-30": 147,
-        "+30": 401,
+        "+30": 400,
         "nunca": 20
       },
-      "desempenho": {},
-      "csat": {}
+      "desempenho": {
+        "Fundamentos Engenharia de Dados": {
+          "Turma 1": {
+            "nota": 97.0,
+            "consumo": 84.6,
+            "nao_realizadas": 29.8
+          },
+          "Turma 2": {
+            "nota": 96.0,
+            "consumo": 69.0,
+            "nao_realizadas": 51.4
+          }
+        },
+        "Engenharia de Dados na Prática": {
+          "Turma 1": {
+            "nota": 97.0,
+            "consumo": 84.5,
+            "nao_realizadas": 39.5
+          },
+          "Turma 2": {
+            "nota": 97.0,
+            "consumo": 66.3,
+            "nao_realizadas": 66.7
+          }
+        },
+        "Banco de dados relacional e big data": {
+          "Turma 1": {
+            "nota": 94.0,
+            "consumo": 90.9,
+            "nao_realizadas": 41.4
+          }
+        },
+        "Databricks - Fundamentos e Práticas com Spark e Delta": {
+          "Turma 2": {
+            "nota": 95.0,
+            "consumo": 61.9,
+            "nao_realizadas": 77.7
+          },
+          "Turma 1": {
+            "nota": 96.0,
+            "consumo": 88.7,
+            "nao_realizadas": 48.7
+          }
+        },
+        "Azure - Fundamentos e Práticas em ETL com Fabric": {
+          "Turma 2": {
+            "nota": 93.0,
+            "consumo": 66.6,
+            "nao_realizadas": 81.2
+          },
+          "Turma 1": {
+            "nota": 94.0,
+            "consumo": 91.3,
+            "nao_realizadas": 51.6
+          }
+        },
+        "Linguagens de programação para ciência de dados (Python com Spark)": {
+          "Turma 1": {
+            "nota": 94.0,
+            "consumo": 91.0,
+            "nao_realizadas": 45.0
+          }
+        },
+        "AWS - Fundamentos e Práticas em ETL com dbt Core": {
+          "Turma 2": {
+            "nota": 94.0,
+            "consumo": 60.4,
+            "nao_realizadas": 85.9
+          },
+          "Turma 1": {
+            "nota": 95.0,
+            "consumo": 93.2,
+            "nao_realizadas": 53.0
+          }
+        },
+        "GCP - Fundamentos e Práticas em ETL com Airflow": {
+          "Turma 2": {
+            "nota": 94.0,
+            "consumo": 64.4,
+            "nao_realizadas": 88.2
+          },
+          "Turma 1": {
+            "nota": 96.0,
+            "consumo": 92.0,
+            "nao_realizadas": 53.9
+          }
+        },
+        "Power BI - Fundamentos e Práticas em Visualização e Relatórios": {
+          "Turma 2": {
+            "nota": 95.0,
+            "consumo": 55.2,
+            "nao_realizadas": 89.4
+          },
+          "Turma 1": {
+            "nota": 97.0,
+            "consumo": 91.4,
+            "nao_realizadas": 54.2
+          }
+        },
+        "ML e MLOps - Fundamentos e Práticas": {
+          "Turma 2": {
+            "nota": 94.0,
+            "consumo": 43.5,
+            "nao_realizadas": 92.5
+          },
+          "Turma 1": {
+            "nota": 98.0,
+            "consumo": 91.1,
+            "nao_realizadas": 56.2
+          }
+        },
+        "LLMs - Engenharia Avançadas": {
+          "Turma 2": {
+            "nota": 86.0,
+            "consumo": 50.4,
+            "nao_realizadas": 92.2
+          },
+          "Turma 1": {
+            "nota": 93.0,
+            "consumo": 93.7,
+            "nao_realizadas": 50.8
+          }
+        },
+        "Introdução ao NLP": {
+          "Turma 2": {
+            "nota": 0,
+            "consumo": 50.0,
+            "nao_realizadas": 100.0
+          },
+          "Turma 1": {
+            "nota": 94.0,
+            "consumo": 94.0,
+            "nao_realizadas": 47.2
+          }
+        },
+        "Governança de dados": {
+          "Turma 1": {
+            "nota": 86.0,
+            "consumo": 92.0,
+            "nao_realizadas": 44.7
+          }
+        }
+      },
+      "csat": {
+        "AWS - Fundamentos e Práticas em ETL com dbt Core": {
+          "video": 4.5,
+          "material": 4.4,
+          "media": 4.4,
+          "qtd": 126
+        },
+        "Azure - Fundamentos e Práticas em ETL com Fabric": {
+          "video": 4.3,
+          "material": 4.3,
+          "media": 4.3,
+          "qtd": 147
+        },
+        "Banco de dados relacional e big data": {
+          "video": 3.8,
+          "material": 3.9,
+          "media": 3.8,
+          "qtd": 208
+        },
+        "Databricks - Fundamentos e Práticas com Spark e Delta": {
+          "video": 3.9,
+          "material": 4.1,
+          "media": 4.0,
+          "qtd": 175
+        },
+        "Engenharia de Dados na Prática": {
+          "video": 4.3,
+          "material": 4.3,
+          "media": 4.3,
+          "qtd": 274
+        },
+        "Fundamentos Engenharia de Dados": {
+          "video": 4.6,
+          "material": 4.5,
+          "media": 4.6,
+          "qtd": 510
+        },
+        "GCP - Fundamentos e Práticas em ETL com Airflow": {
+          "video": 4.4,
+          "material": 4.3,
+          "media": 4.4,
+          "qtd": 76
+        },
+        "Governança de dados": {
+          "video": 4.2,
+          "material": 4.3,
+          "media": 4.2,
+          "qtd": 73
+        },
+        "Introdução ao NLP": {
+          "video": 4.3,
+          "material": 4.3,
+          "media": 4.3,
+          "qtd": 54
+        },
+        "LLMs - Engenharia Avançadas": {
+          "video": 4.4,
+          "material": 4.4,
+          "media": 4.4,
+          "qtd": 65
+        },
+        "Linguagens de programação para ciência de dados (Python com Spark)": {
+          "video": 3.9,
+          "material": 3.9,
+          "media": 3.9,
+          "qtd": 98
+        },
+        "ML e MLOps - Fundamentos e Práticas": {
+          "video": 4.3,
+          "material": 4.3,
+          "media": 4.3,
+          "qtd": 80
+        },
+        "Power BI - Fundamentos e Práticas em Visualização e Relatórios": {
+          "video": 4.6,
+          "material": 4.7,
+          "media": 4.6,
+          "qtd": 77
+        }
+      }
     },
     "29-06": {
       "status": {
@@ -397,8 +618,108 @@ const D = {
         "+30": 114,
         "nunca": 2
       },
-      "desempenho": {},
-      "csat": {}
+      "desempenho": {
+        "Fundamentos de Computação em Nuvem em Microsoft Azure": {
+          "Turma 1": {
+            "nota": 97.0,
+            "consumo": 81.2,
+            "nao_realizadas": 29.0
+          }
+        },
+        "Administração de Ambientes no Azure": {
+          "Turma 1": {
+            "nota": 99.0,
+            "consumo": 74.0,
+            "nao_realizadas": 48.3
+          }
+        },
+        "Arquitetura de Soluções na Nuvem com Microsoft Azure": {
+          "Turma 1": {
+            "nota": 98.0,
+            "consumo": 71.2,
+            "nao_realizadas": 58.5
+          }
+        },
+        "Integração de Sistemas e Orquestrações de serviço no Azure": {
+          "Turma 1": {
+            "nota": 95.0,
+            "consumo": 72.8,
+            "nao_realizadas": 62.8
+          }
+        },
+        "Arquitetura de Soluções de IA na Azure": {
+          "Turma 1": {
+            "nota": 91.0,
+            "consumo": 69.1,
+            "nao_realizadas": 70.2
+          }
+        },
+        "IA e Automação com Azure e Ferramentas Integrada": {
+          "Turma 1": {
+            "nota": 97.0,
+            "consumo": 60.1,
+            "nao_realizadas": 80.6
+          }
+        },
+        "Engenharia de Dados na Nuvem com Microsoft Azure": {
+          "Turma 1": {
+            "nota": 0,
+            "consumo": 0,
+            "nao_realizadas": 100.0
+          }
+        },
+        "Gerenciamento e Implementação de Azure Virtual Desktop": {
+          "Turma 1": {
+            "nota": 0,
+            "consumo": 0,
+            "nao_realizadas": 100.0
+          }
+        }
+      },
+      "csat": {
+        "Administração de Ambientes no Azure": {
+          "video": 4.8,
+          "material": 4.8,
+          "media": 4.8,
+          "qtd": 120
+        },
+        "Arquitetura de Soluções de IA na Azure": {
+          "video": 3.8,
+          "material": 4.0,
+          "media": 3.9,
+          "qtd": 37
+        },
+        "Arquitetura de Soluções na Nuvem com Microsoft Azure": {
+          "video": 4.9,
+          "material": 4.9,
+          "media": 4.9,
+          "qtd": 65
+        },
+        "Engenharia de Dados na Nuvem com Microsoft Azure": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 7
+        },
+        "Fundamentos de Computação em Nuvem em Microsoft Azure": {
+          "video": 4.8,
+          "material": 4.7,
+          "media": 4.8,
+          "qtd": 163
+        },
+        "IA e Automação com Azure e Ferramentas Integrada": {
+          "video": 4.4,
+          "material": 4.4,
+          "media": 4.4,
+          "qtd": 21
+        },
+        "Integração de Sistemas e Orquestrações de serviço no Azure": {
+          "video": 4.3,
+          "material": 4.4,
+          "media": 4.4,
+          "qtd": 44
+        }
+      }
     },
     "29-06": {
       "status": {
@@ -548,8 +869,115 @@ const D = {
         "+30": 111,
         "nunca": 5
       },
-      "desempenho": {},
-      "csat": {}
+      "desempenho": {
+        "Fundamentos De Inteligência Artificial E Aplicações Nos Negócios": {
+          "Turma 1": {
+            "nota": 95.0,
+            "consumo": 63.0,
+            "nao_realizadas": 71.5
+          }
+        },
+        "BI: A inteligência de negócios": {
+          "Turma 1": {
+            "nota": 92.0,
+            "consumo": 76.0,
+            "nao_realizadas": 81.9
+          }
+        },
+        "Engenharia De Prompt Genai, Sistemas De Recomendação E Personalização": {
+          "Turma 1": {
+            "nota": 93.0,
+            "consumo": 72.2,
+            "nao_realizadas": 73.1
+          }
+        },
+        "Agentsai E Modelos Generativos Aplicados A Negócios": {
+          "Turma 1": {
+            "nota": 98.0,
+            "consumo": 77.1,
+            "nao_realizadas": 83.6
+          }
+        },
+        "Uso De Ia Em Aplicações De Suporte Ao Cliente": {
+          "Turma 1": {
+            "nota": 97.0,
+            "consumo": 60.7,
+            "nao_realizadas": 92.7
+          }
+        },
+        "Criação De Kpis, Análise E Monitoramento De Métricas De Marketing E Vendas": {
+          "Turma 1": {
+            "nota": 90.0,
+            "consumo": 66.4,
+            "nao_realizadas": 92.0
+          }
+        },
+        "Marketing estratégico e inteligência competitiva": {
+          "Turma 1": {
+            "nota": 0,
+            "consumo": 33.8,
+            "nao_realizadas": 100.0
+          }
+        },
+        "Automação Inteligente De Vendas Com Ia E Whatsapp": {
+          "Turma 1": {
+            "nota": 100.0,
+            "consumo": 100.0,
+            "nao_realizadas": 93.8
+          }
+        },
+        "Criação E Automação De Conteúdo Com Ia Generativa": {
+          "Turma 1": {
+            "nota": 100.0,
+            "consumo": 52.7,
+            "nao_realizadas": 90.9
+          }
+        }
+      },
+      "csat": {
+        "Agentsai E Modelos Generativos Aplicados A Negócios": {
+          "video": 4.4,
+          "material": 4.4,
+          "media": 4.4,
+          "qtd": 6
+        },
+        "Automação Inteligente De Vendas Com Ia E Whatsapp": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 1
+        },
+        "BI: A inteligência de negócios": {
+          "video": 4.5,
+          "material": 4.5,
+          "media": 4.5,
+          "qtd": 122
+        },
+        "Criação E Automação De Conteúdo Com Ia Generativa": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 1
+        },
+        "Engenharia De Prompt Genai, Sistemas De Recomendação E Personalização": {
+          "video": 4.6,
+          "material": 4.6,
+          "media": 4.6,
+          "qtd": 16
+        },
+        "Fundamentos De Inteligência Artificial E Aplicações Nos Negócios": {
+          "video": 4.1,
+          "material": 4.3,
+          "media": 4.2,
+          "qtd": 71
+        },
+        "Uso De Ia Em Aplicações De Suporte Ao Cliente": {
+          "video": 3.3,
+          "material": 3.0,
+          "media": 3.2,
+          "qtd": 3
+        }
+      }
     },
     "29-06": {
       "status": {
@@ -690,31 +1118,202 @@ const D = {
   "mba": {
     "06-07": {
       "status": {
-        "ativa": 91,
-        "pre": 74,
+        "ativa": 93,
+        "pre": 78,
         "concluida": 0,
-        "cancelada": 7,
+        "cancelada": 8,
         "indeferida": 0,
         "formando": 0,
-        "total": 172
+        "total": 179
       },
       "turmas": {
         "Turma 1": {
-          "ativa": 91,
-          "pre": 74,
-          "cancelada": 7,
-          "total": 172
+          "ativa": 93,
+          "pre": 78,
+          "cancelada": 8,
+          "total": 179
         }
       },
       "acesso": {
-        "0-7": 41,
-        "8-14": 16,
-        "15-30": 32,
+        "0-7": 45,
+        "8-14": 17,
+        "15-30": 33,
         "+30": 60,
         "nunca": 16
       },
-      "desempenho": {},
-      "csat": {}
+      "desempenho": {
+        "Fundamentos da Inteligência Artificial e Direito": {
+          "Turma 1": {
+            "nota": 94.0,
+            "consumo": 62.0,
+            "nao_realizadas": 65.8
+          }
+        },
+        "Introdução ao Aprendizado de Máquina para Juristas": {
+          "Turma 1": {
+            "nota": 94.0,
+            "consumo": 66.1,
+            "nao_realizadas": 76.9
+          }
+        },
+        "Linguagem Natural (NLP) e Análise de Documentos Jurídicos": {
+          "Turma 1": {
+            "nota": 90.0,
+            "consumo": 70.9,
+            "nao_realizadas": 82.5
+          }
+        },
+        "Engenharia de Prompt e IA Generativa": {
+          "Turma 1": {
+            "nota": 99.0,
+            "consumo": 59.1,
+            "nao_realizadas": 89.6
+          }
+        },
+        "Fundamentos e Regulamentação da Privacidade e Proteção de Dados": {
+          "Turma 1": {
+            "nota": 87.0,
+            "consumo": 73.6,
+            "nao_realizadas": 87.2
+          }
+        },
+        "Compliance digital": {
+          "Turma 1": {
+            "nota": 96.0,
+            "consumo": 68.3,
+            "nao_realizadas": 90.9
+          }
+        },
+        "Legal Operations e Automação de Processos": {
+          "Turma 1": {
+            "nota": 96.0,
+            "consumo": 55.6,
+            "nao_realizadas": 92.4
+          }
+        },
+        "Jurimetria e Análise Preditiva": {
+          "Turma 1": {
+            "nota": 100.0,
+            "consumo": 85.7,
+            "nao_realizadas": 91.8
+          }
+        },
+        "IA no Poder Judiciário e Administração Pública": {
+          "Turma 1": {
+            "nota": 98.0,
+            "consumo": 83.7,
+            "nao_realizadas": 90.9
+          }
+        },
+        "Tributação no Direito Digital": {
+          "Turma 1": {
+            "nota": 93.0,
+            "consumo": 60.5,
+            "nao_realizadas": 92.3
+          }
+        },
+        "Empreendedorismo e Inovação em Legaltechs": {
+          "Turma 1": {
+            "nota": 100.0,
+            "consumo": 75.5,
+            "nao_realizadas": 85.7
+          }
+        },
+        "Soft Skills para Liderança Tecnológica": {
+          "Turma 1": {
+            "nota": 100.0,
+            "consumo": 67.4,
+            "nao_realizadas": 66.7
+          }
+        },
+        "Projetos Práticos de Inteligência Artificial Aplicados ao Direito": {
+          "Turma 1": {
+            "nota": 0,
+            "consumo": 0,
+            "nao_realizadas": 100.0
+          }
+        }
+      },
+      "csat": {
+        "Compliance digital": {
+          "video": 4.5,
+          "material": 4.5,
+          "media": 4.5,
+          "qtd": 13
+        },
+        "Empreendedorismo e Inovação em Legaltechs": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 2
+        },
+        "Engenharia de Prompt e IA Generativa": {
+          "video": 4.6,
+          "material": 4.6,
+          "media": 4.6,
+          "qtd": 7
+        },
+        "Fundamentos da Inteligência Artificial e Direito": {
+          "video": 4.2,
+          "material": 4.2,
+          "media": 4.2,
+          "qtd": 53
+        },
+        "Fundamentos e Regulamentação da Privacidade e Proteção de Dados": {
+          "video": 4.0,
+          "material": 4.0,
+          "media": 4.0,
+          "qtd": 6
+        },
+        "IA no Poder Judiciário e Administração Pública": {
+          "video": 4.0,
+          "material": 4.0,
+          "media": 4.0,
+          "qtd": 2
+        },
+        "Introdução ao Aprendizado de Máquina para Juristas": {
+          "video": 4.2,
+          "material": 4.1,
+          "media": 4.2,
+          "qtd": 17
+        },
+        "Jurimetria e Análise Preditiva": {
+          "video": 4.6,
+          "material": 4.6,
+          "media": 4.6,
+          "qtd": 5
+        },
+        "Legal Operations e Automação de Processos": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 1
+        },
+        "Linguagem Natural (NLP) e Análise de Documentos Jurídicos": {
+          "video": 4.2,
+          "material": 4.2,
+          "media": 4.2,
+          "qtd": 13
+        },
+        "Projetos Práticos de Inteligência Artificial Aplicados ao Direito": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 1
+        },
+        "Soft Skills para Liderança Tecnológica": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 1
+        },
+        "Tributação no Direito Digital": {
+          "video": 5.0,
+          "material": 5.0,
+          "media": 5.0,
+          "qtd": 1
+        }
+      }
     },
     "29-06": {
       "status": {
@@ -1326,8 +1925,16 @@ function renderCurso(c){
   const stp = dp.status||{};
   const ac = d.acesso||{};
   const turmas = d.turmas||{};
-  const csat = d.csat||{};
-  const desemp = d.desempenho||{};
+  // Fallback para semana anterior quando CSV não tem desempenho/CSAT
+  const _csat_cur = d.csat||{};
+  const _csat_prev = dp.csat||{};
+  const csat = Object.keys(_csat_cur).length>0 ? _csat_cur : _csat_prev;
+  const csat_from_prev = Object.keys(_csat_cur).length===0 && Object.keys(_csat_prev).length>0;
+
+  const _desemp_cur = d.desempenho||{};
+  const _desemp_prev = dp.desempenho||{};
+  const desemp = Object.keys(_desemp_cur).length>0 ? _desemp_cur : _desemp_prev;
+  const desemp_from_prev = Object.keys(_desemp_cur).length===0 && Object.keys(_desemp_prev).length>0;
   const el = document.getElementById('content');
   const tx_canc = st.total>0?(st.cancelada/st.total*100).toFixed(1):0;
   const statusGeral = {ativa:st.ativa||0,pre:st.pre||0,cancelada:st.cancelada||0,concluida:st.concluida||0,indeferida:st.indeferida||0,formando:st.formando||0,total:st.total||0};
@@ -1376,9 +1983,10 @@ function renderCurso(c){
     const tv=Object.values(desemp[disc]);
     return tv.length?Math.round(tv.reduce((a,v)=>a+(v.nao_realizadas||0),0)/tv.length):0;
   });
+  const desemp_ref_label = desemp_from_prev?'<span style="color:#f59e0b;font-size:.78rem;font-weight:600;margin-left:8px">⚠ Exibindo dados de referência da semana anterior ('+prev+')</span>':'';
   const desemp_html = desemp_discs.length>0
-    ? '<div style="position:relative;height:'+desemp_h+'px"><canvas id="despChart"></canvas></div>'
-    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de Desempenho Acadêmico disponíveis somente em semanas com arquivo XLSX.</p>';
+    ? desemp_ref_label+'<div style="position:relative;height:'+desemp_h+'px"><canvas id="despChart"></canvas></div>'
+    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de Desempenho Acadêmico não encontrados nas semanas disponíveis.</p>';
 
   // ── Client CSAT ─────────────────────────────────────────────────────
   const csat_keys = Object.keys(csat);
@@ -1392,11 +2000,12 @@ function renderCurso(c){
     csat_med_geral=tq>0?(ts/tq).toFixed(2):'—';
     cor_csat=parseFloat(csat_med_geral)>=4.5?'#10b981':parseFloat(csat_med_geral)>=3.5?'#f59e0b':'#ef4444';
   }
+  const csat_ref_label = csat_from_prev?'<span style="color:#f59e0b;font-size:.78rem;font-weight:600;margin-left:8px">⚠ Exibindo dados de referência da semana anterior ('+prev+')</span>':'';
   const csat_html = csat_keys.length>0
-    ? '<div class="turma-kpi" style="margin-bottom:14px"><span>Média Geral</span>'
+    ? csat_ref_label+'<div class="turma-kpi" style="margin-bottom:14px"><span>Média Geral</span>'
       +'<span style="color:'+cor_csat+';font-weight:700;font-size:1.15rem">'+csat_med_geral+'/5.0</span></div>'
       +'<div style="position:relative;height:'+csat_h+'px"><canvas id="csatChart"></canvas></div>'
-    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de CSAT disponíveis somente em semanas com arquivo XLSX.</p>';
+    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de CSAT não encontrados nas semanas disponíveis.</p>';
 
   // ── Renderizar HTML ─────────────────────────────────────────────────
   el.innerHTML = kpis + `

@@ -886,8 +886,16 @@ function renderCurso(c){{
   const stp = dp.status||{{}};
   const ac = d.acesso||{{}};
   const turmas = d.turmas||{{}};
-  const csat = d.csat||{{}};
-  const desemp = d.desempenho||{{}};
+  // Fallback para semana anterior quando CSV não tem desempenho/CSAT
+  const _csat_cur = d.csat||{{}};
+  const _csat_prev = dp.csat||{{}};
+  const csat = Object.keys(_csat_cur).length>0 ? _csat_cur : _csat_prev;
+  const csat_from_prev = Object.keys(_csat_cur).length===0 && Object.keys(_csat_prev).length>0;
+
+  const _desemp_cur = d.desempenho||{{}};
+  const _desemp_prev = dp.desempenho||{{}};
+  const desemp = Object.keys(_desemp_cur).length>0 ? _desemp_cur : _desemp_prev;
+  const desemp_from_prev = Object.keys(_desemp_cur).length===0 && Object.keys(_desemp_prev).length>0;
   const el = document.getElementById('content');
   const tx_canc = st.total>0?(st.cancelada/st.total*100).toFixed(1):0;
   const statusGeral = {{ativa:st.ativa||0,pre:st.pre||0,cancelada:st.cancelada||0,concluida:st.concluida||0,indeferida:st.indeferida||0,formando:st.formando||0,total:st.total||0}};
@@ -936,9 +944,10 @@ function renderCurso(c){{
     const tv=Object.values(desemp[disc]);
     return tv.length?Math.round(tv.reduce((a,v)=>a+(v.nao_realizadas||0),0)/tv.length):0;
   }});
+  const desemp_ref_label = desemp_from_prev?'<span style="color:#f59e0b;font-size:.78rem;font-weight:600;margin-left:8px">⚠ Exibindo dados de referência da semana anterior ('+prev+')</span>':'';
   const desemp_html = desemp_discs.length>0
-    ? '<div style="position:relative;height:'+desemp_h+'px"><canvas id="despChart"></canvas></div>'
-    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de Desempenho Acadêmico disponíveis somente em semanas com arquivo XLSX.</p>';
+    ? desemp_ref_label+'<div style="position:relative;height:'+desemp_h+'px"><canvas id="despChart"></canvas></div>'
+    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de Desempenho Acadêmico não encontrados nas semanas disponíveis.</p>';
 
   // ── Client CSAT ─────────────────────────────────────────────────────
   const csat_keys = Object.keys(csat);
@@ -952,11 +961,12 @@ function renderCurso(c){{
     csat_med_geral=tq>0?(ts/tq).toFixed(2):'—';
     cor_csat=parseFloat(csat_med_geral)>=4.5?'#10b981':parseFloat(csat_med_geral)>=3.5?'#f59e0b':'#ef4444';
   }}
+  const csat_ref_label = csat_from_prev?'<span style="color:#f59e0b;font-size:.78rem;font-weight:600;margin-left:8px">⚠ Exibindo dados de referência da semana anterior ('+prev+')</span>':'';
   const csat_html = csat_keys.length>0
-    ? '<div class="turma-kpi" style="margin-bottom:14px"><span>Média Geral</span>'
+    ? csat_ref_label+'<div class="turma-kpi" style="margin-bottom:14px"><span>Média Geral</span>'
       +'<span style="color:'+cor_csat+';font-weight:700;font-size:1.15rem">'+csat_med_geral+'/5.0</span></div>'
       +'<div style="position:relative;height:'+csat_h+'px"><canvas id="csatChart"></canvas></div>'
-    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de CSAT disponíveis somente em semanas com arquivo XLSX.</p>';
+    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de CSAT não encontrados nas semanas disponíveis.</p>';
 
   // ── Renderizar HTML ─────────────────────────────────────────────────
   el.innerHTML = kpis + `
