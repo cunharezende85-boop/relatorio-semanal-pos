@@ -887,11 +887,12 @@ function renderCurso(c){{
   const ac = d.acesso||{{}};
   const turmas = d.turmas||{{}};
   const csat = d.csat||{{}};
+  const desemp = d.desempenho||{{}};
   const el = document.getElementById('content');
   const tx_canc = st.total>0?(st.cancelada/st.total*100).toFixed(1):0;
   const statusGeral = {{ativa:st.ativa||0,pre:st.pre||0,cancelada:st.cancelada||0,concluida:st.concluida||0,indeferida:st.indeferida||0,formando:st.formando||0,total:st.total||0}};
 
-  // KPI cards
+  // ── KPI cards ──────────────────────────────────────────────────────
   const kpis = `<div class="kpi-grid">
     ${{kpiCard('Total de Alunos', st.total||0, 'info-c', prev?delta(st.total||0, stp.total||0):null)}}
     ${{kpiCard('Matrículas Ativas', st.ativa||0, 'ok-c', prev?delta(st.ativa||0, stp.ativa||0):null)}}
@@ -901,7 +902,7 @@ function renderCurso(c){{
     ${{kpiCard('Concluídas', st.concluida||0, 'info-c', '')}}
   </div>`;
 
-  // Turmas breakdown
+  // ── Turmas breakdown ────────────────────────────────────────────────
   const turma_keys = Object.keys(turmas);
   const turmas_html = turma_keys.length>0 ? `<div class="card" style="margin-bottom:20px">
     <h3 style="color:${{cfg.cor}}">🏫 Breakdown por Turma</h3>
@@ -919,41 +920,63 @@ function renderCurso(c){{
     }}).join('')}}</div>
   </div>` : '';
 
-  // CSAT
-  const csat_keys = Object.keys(csat);
-  let csat_html = '';
-  if(csat_keys.length>0){{
-    const csat_total_qtd = csat_keys.reduce((a,k)=>a+(csat[k].qtd||0),0);
-    const csat_total_sum = csat_keys.reduce((a,k)=>a+(csat[k].media||0)*(csat[k].qtd||0),0);
-    const csat_med_geral = csat_total_qtd>0?(csat_total_sum/csat_total_qtd).toFixed(2):'—';
-    const cor_csat = parseFloat(csat_med_geral)>=4.5?'#10b981':parseFloat(csat_med_geral)>=3.5?'#f59e0b':'#ef4444';
-    csat_html = '<div class="card" style="margin-bottom:20px">'
-      +'<h3 style="color:'+cfg.cor+'">⭐ CSAT — Satisfação dos Alunos</h3>'
-      +'<div class="turma-kpi" style="margin-bottom:12px"><span>Média Geral</span>'
-      +'<span style="color:'+cor_csat+';font-weight:700;font-size:1.1rem">'+csat_med_geral+'/5.0</span></div>'
-      +csat_keys.map(k=>'<div class="turma-kpi"><span>'+k+'</span><span style="color:#94a3b8">'+csat[k].media+'/5 (n='+csat[k].qtd+')</span></div>').join('')
-      +'</div>';
-  }} else {{
-    csat_html = '<div class="card" style="margin-bottom:20px;border-color:rgba(255,255,255,.07)">'
-      +'<h3 style="color:#718096">⭐ CSAT</h3>'
-      +'<p style="color:#718096;font-size:.82rem">Pesquisa de satisfação não disponível para esta semana (dados CSV não incluem CSAT). Disponível nas semanas com arquivo XLSX.</p>'
-      +'</div>';
-  }}
-
-  // Acesso
+  // ── Acesso (Base de Alunos) ─────────────────────────────────────────
   const ac_vals = [ac['0-7']||0, ac['8-14']||0, ac['15-30']||0, ac['+30']||0, ac['nunca']||0];
   const ac_total = ac_vals.reduce((a,b)=>a+b,0);
 
+  // ── Desempenho Acadêmico ────────────────────────────────────────────
+  const desemp_discs = Object.keys(desemp);
+  const desemp_h = Math.max(180, desemp_discs.length * 38);
+  const desemp_labels = desemp_discs.map(d=>d.length>30?d.substring(0,27)+'…':d);
+  const desemp_notas = desemp_discs.map(disc=>{{
+    const tv=Object.values(desemp[disc]);
+    return tv.length?Math.round(tv.reduce((a,v)=>a+(v.nota||0),0)/tv.length):0;
+  }});
+  const desemp_nao_real = desemp_discs.map(disc=>{{
+    const tv=Object.values(desemp[disc]);
+    return tv.length?Math.round(tv.reduce((a,v)=>a+(v.nao_realizadas||0),0)/tv.length):0;
+  }});
+  const desemp_html = desemp_discs.length>0
+    ? '<div style="position:relative;height:'+desemp_h+'px"><canvas id="despChart"></canvas></div>'
+    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de Desempenho Acadêmico disponíveis somente em semanas com arquivo XLSX.</p>';
+
+  // ── Client CSAT ─────────────────────────────────────────────────────
+  const csat_keys = Object.keys(csat);
+  const csat_h = Math.max(160, csat_keys.length * 38);
+  const csat_labels = csat_keys.map(k=>k.length>30?k.substring(0,27)+'…':k);
+  const csat_medias = csat_keys.map(k=>csat[k].media||0);
+  let csat_med_geral = '—', cor_csat = '#718096';
+  if(csat_keys.length>0){{
+    const tq=csat_keys.reduce((a,k)=>a+(csat[k].qtd||0),0);
+    const ts=csat_keys.reduce((a,k)=>a+(csat[k].media||0)*(csat[k].qtd||0),0);
+    csat_med_geral=tq>0?(ts/tq).toFixed(2):'—';
+    cor_csat=parseFloat(csat_med_geral)>=4.5?'#10b981':parseFloat(csat_med_geral)>=3.5?'#f59e0b':'#ef4444';
+  }}
+  const csat_html = csat_keys.length>0
+    ? '<div class="turma-kpi" style="margin-bottom:14px"><span>Média Geral</span>'
+      +'<span style="color:'+cor_csat+';font-weight:700;font-size:1.15rem">'+csat_med_geral+'/5.0</span></div>'
+      +'<div style="position:relative;height:'+csat_h+'px"><canvas id="csatChart"></canvas></div>'
+    : '<p style="color:#718096;font-size:.85rem;padding:8px 0">Dados de CSAT disponíveis somente em semanas com arquivo XLSX.</p>';
+
+  // ── Renderizar HTML ─────────────────────────────────────────────────
   el.innerHTML = kpis + `
     <div class="card" style="margin-bottom:20px">
-      <h3 style="color:${{cfg.cor}}">Distribuição de Status — ${{cfg.label}}</h3>
+      <h3 style="color:${{cfg.cor}}">📋 Base de Alunos — Distribuição de Status</h3>
       ${{statusBar(statusGeral, cfg.cor)}}
     </div>
     ${{turmas_html}}
-    ${{csat_html}}
     <div class="card" style="margin-bottom:20px">
-      <h3 style="color:${{cfg.cor}}">📊 Engajamento — Último Acesso na Plataforma</h3>
-      <canvas id="acChart" height="120"></canvas>
+      <h3 style="color:${{cfg.cor}}">📊 Base de Alunos — Engajamento por Último Acesso</h3>
+      <canvas id="acChart" height="130"></canvas>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3 style="color:${{cfg.cor}}">📚 Desempenho Acadêmico por Disciplina</h3>
+      <p style="color:#94a3b8;font-size:.78rem;margin-bottom:12px">Nota Média (azul) vs % Não Realizadas (vermelho)</p>
+      ${{desemp_html}}
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3 style="color:${{cfg.cor}}">⭐ Client CSAT por Disciplina</h3>
+      ${{csat_html}}
     </div>
     <div class="insights" id="insights-curso">
       <h3>💡 Insights Estratégicos — ${{cfg.label}}</h3>
@@ -961,6 +984,7 @@ function renderCurso(c){{
     </div>
   `;
 
+  // ── Chart 1: Acesso (Base de Alunos) ───────────────────────────────
   const ctx_ac = document.getElementById('acChart');
   if(ctx_ac && ac_total>0){{
     charts.push(new Chart(ctx_ac, {{
@@ -983,6 +1007,63 @@ function renderCurso(c){{
         scales:{{
           y:{{grid:{{color:'rgba(255,255,255,.07)'}},ticks:{{color:'#94a3b8',font:{{size:11}}}}}},
           x:{{grid:{{display:false}},ticks:{{color:'#94a3b8',font:{{size:11}}}}}}
+        }}
+      }}
+    }}));
+  }}
+
+  // ── Chart 2: Desempenho Acadêmico ───────────────────────────────────
+  const ctx_desp = document.getElementById('despChart');
+  if(ctx_desp && desemp_discs.length>0){{
+    charts.push(new Chart(ctx_desp, {{
+      type:'bar',
+      data:{{
+        labels:desemp_labels,
+        datasets:[
+          {{label:'Nota Média',data:desemp_notas,backgroundColor:'rgba(99,102,241,.85)',borderRadius:3}},
+          {{label:'Não Realizadas %',data:desemp_nao_real,backgroundColor:'rgba(239,68,68,.7)',borderRadius:3}}
+        ]
+      }},
+      options:{{
+        indexAxis:'y',
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{{
+          legend:{{labels:{{color:'#94a3b8',font:{{size:11}}}}}},
+          tooltip:{{callbacks:{{label:function(ctx){{return ' '+ctx.dataset.label+': '+ctx.parsed.x;}}}}}}
+        }},
+        scales:{{
+          x:{{max:100,grid:{{color:'rgba(255,255,255,.07)'}},ticks:{{color:'#94a3b8',font:{{size:11}}}}}},
+          y:{{grid:{{display:false}},ticks:{{color:'#94a3b8',font:{{size:10}}}}}}
+        }}
+      }}
+    }}));
+  }}
+
+  // ── Chart 3: Client CSAT ─────────────────────────────────────────────
+  const ctx_csat = document.getElementById('csatChart');
+  if(ctx_csat && csat_keys.length>0){{
+    const bg_csat = csat_medias.map(v=>v>=4.5?'rgba(16,185,129,.85)':v>=3.5?'rgba(245,158,11,.85)':'rgba(239,68,68,.85)');
+    charts.push(new Chart(ctx_csat, {{
+      type:'bar',
+      data:{{
+        labels:csat_labels,
+        datasets:[{{label:'CSAT',data:csat_medias,backgroundColor:bg_csat,borderRadius:3}}]
+      }},
+      options:{{
+        indexAxis:'y',
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{{
+          legend:{{display:false}},
+          tooltip:{{callbacks:{{label:function(ctx){{
+            const k=csat_keys[ctx.dataIndex];
+            return ' '+ctx.parsed.x.toFixed(2)+'/5.0 (n='+csat[k].qtd+')';
+          }}}}}}
+        }},
+        scales:{{
+          x:{{min:0,max:5,grid:{{color:'rgba(255,255,255,.07)'}},ticks:{{color:'#94a3b8',font:{{size:11}}}}}},
+          y:{{grid:{{display:false}},ticks:{{color:'#94a3b8',font:{{size:10}}}}}}
         }}
       }}
     }}));
